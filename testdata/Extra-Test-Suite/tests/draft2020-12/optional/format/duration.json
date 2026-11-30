@@ -10,6 +10,41 @@
                 "description": "more than one T",
                 "data": "PT1MT1S",
                 "valid": false
+            },
+            {
+                "description": "years and days without months",
+                "data": "P1Y2D",
+                "valid": false
+            },
+            {
+                "description": "hours and seconds without minutes",
+                "data": "PT1H2S",
+                "valid": false
+            },
+            {
+                "description": "years, days and time without months",
+                "data": "P1Y2DT3H",
+                "valid": false
+            },
+            {
+                "description": "months and days without years",
+                "data": "P1M2D",
+                "valid": true
+            },
+            {
+                "description": "minutes and seconds without hours",
+                "data": "PT1M2S",
+                "valid": true
+            },
+            {
+                "description": "years and months, then hours and seconds without minutes",
+                "data": "P1Y2MT3H4S",
+                "valid": false
+            },
+            {
+                "description": "days, then hours and minutes",
+                "data": "P1DT2H3M",
+                "valid": true
             }
         ]
     }

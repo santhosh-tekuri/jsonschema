@@ -201,6 +201,10 @@ func validateDuration(v any) error {
 				}
 				return LocalizableError("invalid unit %q", unit)
 			}
+			if j > 0 && len(units) < len(allUnits[i]) {
+				// a later unit cannot skip one: dur-year is "Y" [dur-month], not "Y" [dur-day]
+				return LocalizableError("missing unit %q before %q", units[0], unit)
+			}
 			units = units[j+1:]
 			s = s[1:]
 		}
