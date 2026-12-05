@@ -272,6 +272,11 @@ func validateHostname(v any) error {
 		return LocalizableError("more than 253 characters long")
 	}
 
+	if len(s) >= 4 && !strings.HasPrefix(s, "xn") && s[2] == '-' && s[3] == '-' {
+		return LocalizableError("two hyphens in 3rd and 4th positions")
+
+	}
+
 	// Hostnames are composed of series of labels concatenated with dots, as are all domain names
 	for _, label := range strings.Split(s, ".") {
 		// Each label must be from 1 to 63 characters long
