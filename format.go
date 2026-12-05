@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 	"time"
+	"unicode"
 )
 
 // Format defined specific format.
@@ -31,9 +32,9 @@ var formats = map[string]*Format{
 	"time":                  {"time", validateTime},
 	"date-time":             {"date-time", validateDateTime},
 	"uri":                   {"uri", validateURI},
-	"iri":                   {"iri", validateURI},
+	"iri":                   {"iri", validateIRI},
 	"uri-reference":         {"uri-reference", validateURIReference},
-	"iri-reference":         {"iri-reference", validateURIReference},
+	"iri-reference":         {"iri-reference", validateIRIReference},
 	"uri-template":          {"uri-template", validateURITemplate},
 	"semver":                {"semver", validateSemver},
 }
@@ -528,6 +529,12 @@ func validateDateTime(v any) error {
 }
 
 func parseURL(s string) (*gourl.URL, error) {
+	for _, ch := range "\\" {
+		if strings.ContainsRune(s, ch) {
+			return nil, LocalizableError("contains %q", ch)
+		}
+	}
+
 	u, err := gourl.Parse(s)
 	if err != nil {
 		return nil, err
@@ -547,12 +554,26 @@ func parseURL(s string) (*gourl.URL, error) {
 	return u, nil
 }
 
+func parseURI(s string) (*gourl.URL, error) {
+	for _, ch := range s {
+		if ch > unicode.MaxASCII {
+			return nil, LocalizableError("contains non-ASCII character")
+		}
+	}
+	for _, ch := range "\\\"<>{}^`| " {
+		if strings.ContainsRune(s, ch) {
+			return nil, LocalizableError("contains %q", ch)
+		}
+	}
+	return parseURL(s)
+}
+
 func validateURI(v any) error {
 	s, ok := v.(string)
 	if !ok {
 		return nil
 	}
-	u, err := parseURL(s)
+	u, err := parseURI(s)
 	if err != nil {
 		return err
 	}
@@ -567,8 +588,29 @@ func validateURIReference(v any) error {
 	if !ok {
 		return nil
 	}
-	if strings.Contains(s, `\`) {
-		return LocalizableError(`contains \`)
+	_, err := parseURI(s)
+	return err
+}
+
+func validateIRI(v any) error {
+	s, ok := v.(string)
+	if !ok {
+		return nil
+	}
+	u, err := parseURL(s)
+	if err != nil {
+		return err
+	}
+	if !u.IsAbs() {
+		return LocalizableError("relative url")
+	}
+	return nil
+}
+
+func validateIRIReference(v any) error {
+	s, ok := v.(string)
+	if !ok {
+		return nil
 	}
 	_, err := parseURL(s)
 	return err
