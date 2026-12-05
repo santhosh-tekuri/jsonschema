@@ -267,8 +267,7 @@ func validateHostname(v any) error {
 		return nil
 	}
 
-	// entire hostname (including the delimiting dots but not a trailing dot) has a maximum of 253 ASCII characters
-	s = strings.TrimSuffix(s, ".")
+	// entire hostname including the delimiting dots has a maximum of 253 ASCII characters
 	if len(s) > 253 {
 		return LocalizableError("more than 253 characters long")
 	}
