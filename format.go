@@ -202,6 +202,9 @@ func validateDuration(v any) error {
 				}
 				return LocalizableError("invalid unit %q", unit)
 			}
+			if j != 0 && len(units) < len(allUnits[i]) {
+				return LocalizableError("missing unit %q", units[0])
+			}
 			units = units[j+1:]
 			s = s[1:]
 		}
