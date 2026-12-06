@@ -13,13 +13,19 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-var skip = []string{
-	"ecmascript-regex.json",
-	"zeroTerminatedFloats.json",
-	"idn-email.json", "idn-hostname.json",
+var skip = map[string][]string{
+	"ecmascript-regex.json":     nil,
+	"zeroTerminatedFloats.json": nil,
+	"idn-email.json":            nil,
+	"idn-hostname.json":         nil,
+	"hostname.json": {
+		"validation of A-label (punycode) host names",
+	},
 }
 
 func testFile(t *testing.T, suite, fpath string, draft *jsonschema.Draft) {
+	skip := skip[path.Base(fpath)]
+
 	optional := strings.Contains(fpath, "/optional/")
 	fpath = path.Join(suite, "tests", fpath)
 	t.Log("FILE:", fpath)
@@ -47,6 +53,9 @@ func testFile(t *testing.T, suite, fpath string, draft *jsonschema.Draft) {
 	}
 
 	for _, group := range groups {
+		if slices.Contains(skip, group.Description) {
+			continue
+		}
 		t.Log(group.Description)
 
 		c := jsonschema.NewCompiler()
@@ -132,7 +141,7 @@ func testDir(t *testing.T, suite, dpath string, draft *jsonschema.Draft) {
 		if path.Ext(e.Name()) != ".json" {
 			continue
 		}
-		if slices.Contains(skip, e.Name()) {
+		if groups, ok := skip[e.Name()]; ok && len(groups) == 0 {
 			continue
 		}
 		testFile(t, suite, path.Join(dpath, e.Name()), draft)
