@@ -560,6 +560,9 @@ func parseURL(s string) (*gourl.URL, error) {
 	if strings.ContainsAny(u.RawPath, "[]") {
 		return nil, LocalizableError("square brackets are not allowed in a path segment")
 	}
+	if strings.Count(u.User.Username(), "@") > 0 {
+		return nil, LocalizableError("more than one at-sign in the authority")
+	}
 
 	return u, nil
 }
