@@ -384,11 +384,13 @@ func validateEmail(v any) error {
 	// domain if enclosed in brackets, must match an IP address
 	if strings.HasPrefix(domain, "[") && strings.HasSuffix(domain, "]") {
 		domain = domain[1 : len(domain)-1]
-		if rem, ok := strings.CutPrefix(domain, "IPv6:"); ok {
-			if err := validateIPV6(rem); err != nil {
-				return LocalizableError("invalid ipv6 address: %v", err)
+		if tlen := len("IPV6:"); len(domain) >= tlen {
+			if strings.EqualFold(domain[0:tlen], "IPV6:") {
+				if err := validateIPV6(domain[tlen:]); err != nil {
+					return LocalizableError("invalid ipv6 address: %v", err)
+				}
+				return nil
 			}
-			return nil
 		}
 		if err := validateIPV4(domain); err != nil {
 			return LocalizableError("invalid ipv4 address: %v", err)
