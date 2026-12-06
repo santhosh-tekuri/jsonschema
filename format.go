@@ -340,9 +340,6 @@ func validateEmail(v any) error {
 	if len(local) > 1 && strings.HasPrefix(local, `"`) && strings.HasSuffix(local, `"`) {
 		// quoted
 		local := local[1 : len(local)-1]
-		if local == "" {
-			return LocalizableError("empty local part")
-		}
 		if strings.IndexByte(local, '\\') != -1 || strings.IndexByte(local, '"') != -1 {
 			return LocalizableError("backslash and quote are not allowed within quoted local part")
 		}
