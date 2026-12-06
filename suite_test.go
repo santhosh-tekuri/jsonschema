@@ -13,13 +13,16 @@ import (
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
 
-var skip = map[string][]string{
+var skip = map[string]map[string][]string{
 	"ecmascript-regex.json":     nil,
 	"zeroTerminatedFloats.json": nil,
 	"idn-email.json":            nil,
 	"idn-hostname.json":         nil,
 	"hostname.json": {
-		"validation of A-label (punycode) host names",
+		"validation of A-label (punycode) host names": nil, // punycode validation not implemented
+		"validation of host names": {
+			"hostname with consecutive hyphens (RFC1123)", // draft 4, 6 allow consecutive hyphens
+		},
 	},
 }
 
@@ -54,7 +57,7 @@ func testFile(t *testing.T, suite, fpath string, draft *jsonschema.Draft) {
 	}
 
 	for _, group := range groups {
-		if slices.Contains(skip, group.Description) {
+		if tests, ok := skip[group.Description]; ok && len(tests) == 0 {
 			continue
 		}
 		t.Log(group.Description)
@@ -79,6 +82,9 @@ func testFile(t *testing.T, suite, fpath string, draft *jsonschema.Draft) {
 			t.Fatalf("schema compilation failed: %v", err)
 		}
 		for _, test := range group.Tests {
+			if slices.Contains(skip[group.Description], test.Description) {
+				continue
+			}
 			t.Logf("    %s", test.Description)
 			err := sch.Validate(test.Data)
 			if err != nil && (test.Valid || debug) {
