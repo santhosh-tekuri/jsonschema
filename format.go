@@ -627,36 +627,63 @@ func validateURITemplate(v any) error {
 	if !ok {
 		return nil
 	}
-	u, err := parseURL(s)
-	if err != nil {
-		return err
-	}
-	for _, tok := range strings.Split(u.RawPath, "/") {
-		tok, err = decode(tok)
-		if err != nil {
-			return LocalizableError("percent decode failed: %v", err)
+
+	validateExpr := func(s string) error {
+		if len(s) == 0 {
+			return LocalizableError("empty expression")
 		}
-		want := true
-		for _, ch := range tok {
-			var got bool
-			switch ch {
-			case '{':
-				got = true
-			case '}':
-				got = false
-			default:
-				continue
+		for _, v := range strings.Split(s, ",") {
+			if before, after, found := strings.Cut(v, ":"); found {
+				n, err := strconv.Atoi(after)
+				if err != nil {
+					return LocalizableError("invalid prefix length %q", after)
+				}
+				if n < 1 || n > 9999 {
+					return LocalizableError("invalid prefix length %q", after)
+				}
+				v = before
 			}
-			if got != want {
+			if len(v) == 0 {
+				return LocalizableError("empty varspec")
+			}
+		}
+		return nil
+	}
+
+	var url strings.Builder
+	var expr strings.Builder
+	open := -1
+	for i, ch := range s {
+		switch ch {
+		case '{':
+			if open > 0 {
 				return LocalizableError("nested curly braces")
 			}
-			want = !want
-		}
-		if !want {
-			return LocalizableError("no matching closing brace")
+			open = i
+		case '}':
+			if open < 0 {
+				return LocalizableError("no matching open brace")
+			}
+			open = -1
+			if err := validateExpr(expr.String()); err != nil {
+				return err
+			}
+			expr.Reset()
+			url.WriteString("EXPR")
+		default:
+			if open == -1 {
+				url.WriteRune(ch)
+			} else {
+				expr.WriteRune(ch)
+			}
+			continue
 		}
 	}
-	return nil
+	if open > 0 {
+		return LocalizableError("no matching closing brace")
+	}
+	_, err := parseURL(url.String())
+	return err
 }
 
 func validatePeriod(v any) error {
