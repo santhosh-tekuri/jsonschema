@@ -1,0 +1,46 @@
+[
+    {
+        "description": "validation of URI templates",
+        "schema": {
+            "$schema": "https://json-schema.org/draft/2020-12/schema",
+            "format": "uri-template"
+        },
+        "tests": [
+            {
+                "description": "path segment expansion",
+                "data": "https://api.github.com/repos/octocat/hello/issues{/number}",
+                "valid": true
+            },
+            {
+                "description": "form-style query expansion",
+                "data": "https://api.github.com/user/repos{?type,page,per_page,sort}",
+                "valid": true
+            },
+            {
+                "description": "fragment expansion",
+                "data": "http://example.com/page{#section}",
+                "valid": true
+            },
+            {
+                "description": "expression in host",
+                "data": "http://{host}.example.com/",
+                "valid": true
+            },
+            {
+                "description": "unclosed brace after query expansion",
+                "data": "http://example.com/search{?q",
+                "valid": false
+            },
+            {
+                "description": "nested braces",
+                "data": "http://example.com/{a{b}}",
+                "valid": false
+            },
+            {
+                "description": "backslash in literal",
+                "data": "http://example.com/a\\b{/c}",
+                "valid": false
+            }
+        ]
+    }
+]
