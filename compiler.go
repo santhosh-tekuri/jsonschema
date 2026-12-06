@@ -3,7 +3,9 @@ package jsonschema
 import (
 	"fmt"
 	"regexp"
+	"regexp/syntax"
 	"slices"
+	"strings"
 )
 
 // Compiler compiles json schema into *Schema.
@@ -328,5 +330,16 @@ func (re RegexpEngine) validate(v any) error {
 }
 
 func goRegexpCompile(s string) (Regexp, error) {
-	return regexp.Compile(s)
+	for {
+		re, err := regexp.Compile(s)
+		if err, ok := err.(*syntax.Error); ok {
+			if err.Expr == `\p{Letter}` {
+				if strings.Count(s, `\p{Letter}`) == 1 {
+					s = strings.Replace(s, `\p{Letter}`, `\pL`, 1)
+					continue
+				}
+			}
+		}
+		return re, err
+	}
 }
