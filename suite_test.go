@@ -24,6 +24,7 @@ var skip = map[string][]string{
 }
 
 func testFile(t *testing.T, suite, fpath string, draft *jsonschema.Draft) {
+	debug := os.Getenv("DEBUG") == "1"
 	skip := skip[path.Base(fpath)]
 
 	optional := strings.Contains(fpath, "/optional/")
@@ -80,7 +81,7 @@ func testFile(t *testing.T, suite, fpath string, draft *jsonschema.Draft) {
 		for _, test := range group.Tests {
 			t.Logf("    %s", test.Description)
 			err := sch.Validate(test.Data)
-			if err != nil {
+			if err != nil && (test.Valid || debug) {
 				for _, line := range strings.Split(fmt.Sprintf("%v", err), "\n") {
 					t.Logf("        %s", line)
 				}
