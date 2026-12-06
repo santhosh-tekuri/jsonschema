@@ -657,6 +657,9 @@ func validateURITemplate(v any) error {
 
 			ch := v[i]
 			if ch == '.' {
+				if i == 0 {
+					return false
+				}
 				i++
 				if i == len(v) {
 					return false
@@ -664,7 +667,7 @@ func validateURITemplate(v any) error {
 				ch = v[i]
 			}
 			switch {
-			case (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9'):
+			case (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_':
 				i++
 			case ch == '%':
 				i++
@@ -721,7 +724,7 @@ func validateURITemplate(v any) error {
 	for i, ch := range s {
 		switch ch {
 		case '{':
-			if open > 0 {
+			if open >= 0 {
 				return LocalizableError("nested curly braces")
 			}
 			open = i
@@ -747,7 +750,7 @@ func validateURITemplate(v any) error {
 			continue
 		}
 	}
-	if open > 0 {
+	if open >= 0 {
 		return LocalizableError("no matching closing brace")
 	}
 	_, err := parseURL(url.String())

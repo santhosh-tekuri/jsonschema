@@ -1,0 +1,66 @@
+[
+	{
+		"description": "validation of URI templates",
+		"schema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"format": "uri-template"
+		},
+		"tests": [
+			{
+				"description": "variable name containing underscore",
+				"data": "https://example.com/users/{user_id}",
+				"valid": true
+			},
+			{
+				"description": "query expansion with underscored variable names",
+				"data": "https://example.com/items{?page_num,per_page}",
+				"valid": true
+			},
+			{
+				"description": "variable name starting with underscore",
+				"data": "https://example.com/{_id}",
+				"valid": true
+			},
+			{
+				"description": "variable name with internal dot",
+				"data": "https://example.com/{user.id}",
+				"valid": true
+			},
+			{
+				"description": "expression at start of template",
+				"data": "{scheme}://example.com/{user_id}",
+				"valid": true
+			},
+			{
+				"description": "variable name with leading dot after comma",
+				"data": "https://example.com/{foo,.bar}",
+				"valid": false
+			},
+			{
+				"description": "variable name with leading dot after operator",
+				"data": "https://example.com/{+.bar}",
+				"valid": false
+			},
+			{
+				"description": "variable name with consecutive dots",
+				"data": "https://example.com/{a..b}",
+				"valid": false
+			},
+			{
+				"description": "variable name with trailing dot",
+				"data": "https://example.com/{user.}",
+				"valid": false
+			},
+			{
+				"description": "unclosed brace at start of template",
+				"data": "{foo",
+				"valid": false
+			},
+			{
+				"description": "nested brace at start of template",
+				"data": "{{foo}",
+				"valid": false
+			}
+		]
+	}
+]
