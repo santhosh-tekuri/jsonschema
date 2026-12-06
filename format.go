@@ -678,6 +678,9 @@ func validateURITemplate(v any) error {
 		}
 		for _, v := range strings.Split(s, ",") {
 			if before, after, found := strings.Cut(v, ":"); found {
+				if len(after) > 0 && after[0] == '0' {
+					return LocalizableError("leading zero in prefix length %q", after)
+				}
 				n, err := strconv.Atoi(after)
 				if err != nil {
 					return LocalizableError("invalid prefix length %q", after)
