@@ -340,8 +340,19 @@ func validateEmail(v any) error {
 	if len(local) > 1 && strings.HasPrefix(local, `"`) && strings.HasSuffix(local, `"`) {
 		// quoted
 		local := local[1 : len(local)-1]
-		if strings.IndexByte(local, '\\') != -1 || strings.IndexByte(local, '"') != -1 {
-			return LocalizableError("backslash and quote are not allowed within quoted local part")
+
+		backslash := false
+		for _, ch := range local {
+			if backslash {
+				if ch >= unicode.MaxASCII {
+					return LocalizableError("a non-ASCII character in a quoted pair")
+				}
+				backslash = false
+			} else if ch == '\\' {
+				backslash = true
+			} else if ch == '"' {
+				return LocalizableError("unescaped double quote in local part")
+			}
 		}
 	} else {
 		// unquoted
