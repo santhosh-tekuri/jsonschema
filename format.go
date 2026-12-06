@@ -628,9 +628,53 @@ func validateURITemplate(v any) error {
 		return nil
 	}
 
+	// varname       = varchar *( ["."] varchar )
+	// varchar       = ALPHA / DIGIT / "_" / pct-encoded
+	// pct-encoded   = "%" HEXDIG HEXDIG
+	validVar := func(v string) bool {
+		i := 0
+		for {
+			if i == len(v) {
+				return i > 0
+			}
+
+			ch := v[i]
+			if ch == '.' {
+				i++
+				if i == len(v) {
+					return false
+				}
+				ch = v[i]
+			}
+			switch {
+			case (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9'):
+				i++
+			case ch == '%':
+				i++
+				for j := 1; j <= 2; j++ {
+					if i == len(v) {
+						return false
+					}
+					ch = v[i]
+					if (ch >= '0' && ch <= '9') || (ch >= 'a' && ch <= 'f') || (ch >= 'A' && ch <= 'F') {
+						i++
+					} else {
+						return false
+					}
+				}
+			default:
+				return false
+			}
+		}
+	}
+
 	validateExpr := func(s string) error {
 		if len(s) == 0 {
 			return LocalizableError("empty expression")
+		}
+		switch s[0] {
+		case '+', '#', '.', '/', ';', '?', '&':
+			s = s[1:]
 		}
 		for _, v := range strings.Split(s, ",") {
 			if before, after, found := strings.Cut(v, ":"); found {
@@ -643,8 +687,9 @@ func validateURITemplate(v any) error {
 				}
 				v = before
 			}
-			if len(v) == 0 {
-				return LocalizableError("empty varspec")
+			v = strings.TrimSuffix(v, "*")
+			if !validVar(v) {
+				return LocalizableError("invalid varspec %q", v)
 			}
 		}
 		return nil
