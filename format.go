@@ -557,6 +557,10 @@ func parseURL(s string) (*gourl.URL, error) {
 		}
 	}
 
+	if strings.ContainsAny(u.RawPath, "[]") {
+		return nil, LocalizableError("square brackets are not allowed in a path segment")
+	}
+
 	return u, nil
 }
 
