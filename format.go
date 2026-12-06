@@ -619,41 +619,38 @@ func validateIRIReference(v any) error {
 	return err
 }
 
+// see https://datatracker.ietf.org/doc/html/rfc6570#section-2
 func validateURITemplate(v any) error {
 	s, ok := v.(string)
 	if !ok {
 		return nil
 	}
-	u, err := parseURL(s)
-	if err != nil {
-		return err
-	}
-	for _, tok := range strings.Split(u.RawPath, "/") {
-		tok, err = decode(tok)
-		if err != nil {
-			return LocalizableError("percent decode failed: %v", err)
-		}
-		want := true
-		for _, ch := range tok {
-			var got bool
-			switch ch {
-			case '{':
-				got = true
-			case '}':
-				got = false
-			default:
-				continue
-			}
-			if got != want {
+
+	// expressions may contain '/', '?' and '#' (e.g. {/path}, {?query}),
+	// so match braces on the whole template and parse only the literals.
+	var literals strings.Builder
+	inExpr := false
+	for _, ch := range s {
+		switch {
+		case ch == '{':
+			if inExpr {
 				return LocalizableError("nested curly braces")
 			}
-			want = !want
-		}
-		if !want {
-			return LocalizableError("no matching closing brace")
+			inExpr = true
+		case ch == '}':
+			if !inExpr {
+				return LocalizableError("nested curly braces")
+			}
+			inExpr = false
+		case !inExpr:
+			literals.WriteRune(ch)
 		}
 	}
-	return nil
+	if inExpr {
+		return LocalizableError("no matching closing brace")
+	}
+	_, err := parseURL(literals.String())
+	return err
 }
 
 func validatePeriod(v any) error {
