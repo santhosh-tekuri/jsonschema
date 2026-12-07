@@ -24,6 +24,10 @@ var skip = map[string]map[string][]string{
 			"hostname with consecutive hyphens (RFC1123)", // draft 4, 6 allow consecutive hyphens
 		},
 	},
+	"cross-draft.json":      nil, // remotes got removed
+	"vocabulary.json":       nil, // remotes got removed
+	"dynamicRef.json":       nil, // remotes got removed
+	"format-assertion.json": nil, // remotes got removed
 }
 
 func testFile(t *testing.T, suite, fpath string, draft *jsonschema.Draft) {
