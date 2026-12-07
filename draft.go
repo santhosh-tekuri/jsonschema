@@ -197,7 +197,8 @@ func (d *Draft) getVocabs(url url, doc any, vocabularies map[string]*Vocabulary)
 
 	var vocabs []string
 	for vocab, reqd := range obj {
-		if reqd, ok := reqd.(bool); !ok || !reqd {
+		reqd, ok := reqd.(bool)
+		if !ok {
 			continue
 		}
 		name, ok := strings.CutPrefix(vocab, d.vocabPrefix)
@@ -210,6 +211,9 @@ func (d *Draft) getVocabs(url url, doc any, vocabularies map[string]*Vocabulary)
 			}
 		}
 		if _, ok := vocabularies[vocab]; !ok {
+			if !reqd {
+				continue
+			}
 			return nil, &UnsupportedVocabularyError{url.String(), vocab}
 		}
 		if !slices.Contains(vocabs, vocab) {
