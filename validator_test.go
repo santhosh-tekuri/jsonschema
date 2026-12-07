@@ -1,12 +1,172 @@
 package jsonschema_test
 
 import (
+	"encoding/json"
+	"fmt"
 	"math"
+	"os"
+	"path"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 
 	"github.com/santhosh-tekuri/jsonschema/v6"
 )
+
+func TestValidator(t *testing.T) {
+	dirs := []string{
+		"./testdata/JSON-Schema-Test-Suite/validation/tests",
+	}
+
+	drafts := []struct {
+		version int
+		draft   *jsonschema.Draft
+	}{
+		{4, jsonschema.Draft4},
+		{6, jsonschema.Draft6},
+		{7, jsonschema.Draft7},
+		{2019, jsonschema.Draft2019},
+		{2020, jsonschema.Draft2020},
+	}
+	re := regexp.MustCompile(`(\D*)(\d+)`)
+	isCompatible := func(compatibility string, version int) bool {
+		if len(compatibility) == 0 {
+			return true
+		}
+		valid := true
+		for _, constraint := range strings.Split(compatibility, ",") {
+			m := re.FindStringSubmatch(constraint)
+			op, vstr := m[1], m[2]
+			vint, err := strconv.Atoi(vstr)
+			if err != nil {
+				t.Fatal(err)
+			}
+			switch op {
+			case "":
+				valid = version >= vint
+			case "<=":
+				valid = version <= vint
+			case "=":
+				valid = version == vint
+			}
+			if version <= vint {
+				break
+			}
+		}
+		return valid
+	}
+
+	url := "http://testsuites.com/schema.json"
+	for _, dir := range dirs {
+		ee, err := os.ReadDir(dir)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, e := range ee {
+			if e.IsDir() || path.Ext(e.Name()) != ".json" {
+				continue
+			}
+
+			fpath := path.Join(dir, e.Name())
+			file, err := os.Open(fpath)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer file.Close()
+
+			var testFile struct {
+				Description string
+				Tests       []struct {
+					Description     string
+					Compatibility   string
+					Tags            []string
+					Schema          any
+					ExternalSchemas map[string]any
+					Tests           []struct {
+						Description string
+						Data        any
+						Valid       bool
+						Errors      []string
+					}
+				}
+			}
+			dec := json.NewDecoder(file)
+			dec.UseNumber()
+			if err := dec.Decode(&testFile); err != nil {
+				t.Fatal(err)
+			}
+			for _, testcase := range testFile.Tests {
+				for _, draft := range drafts {
+					if !isCompatible(testcase.Compatibility, draft.version) {
+						continue
+					}
+
+					c := jsonschema.NewCompiler()
+					c.DefaultDraft(draft.draft)
+					if err := c.AddResource(url, testcase.Schema); err != nil {
+						t.Fatalf("add resource failed: %v", err)
+					}
+					sch, err := c.Compile(url)
+					if err != nil {
+						t.Fatalf("schema compilation failed: %v", err)
+					}
+					_ = sch
+
+					for _, test := range testcase.Tests {
+						err := sch.Validate(test.Data)
+						printContext := func() {
+							t.Log("FILE:", fpath)
+							t.Logf("DRAFT: %d", draft.version)
+							t.Logf("TESTCASE: %s", testcase.Description)
+							t.Logf("TEST: %s", test.Description)
+							gsch, _ := json.Marshal(testcase.Schema)
+							t.Log("SCHEMA:", string(gsch))
+							data, _ := json.Marshal(test.Data)
+							t.Log("DATA:", string(data))
+						}
+						if got := err == nil; got != test.Valid {
+							t.Errorf("        valid: got %v, want %v", got, test.Valid)
+							printContext()
+							if err != nil {
+								for _, line := range strings.Split(fmt.Sprintf("%v", err), "\n") {
+									t.Logf("        %s", line)
+								}
+								for _, line := range strings.Split(fmt.Sprintf("%#v", err), "\n") {
+									t.Logf("        %s", line)
+								}
+								if verr, ok := err.(*jsonschema.ValidationError); ok {
+									detailed, err := json.MarshalIndent(verr.DetailedOutput(), "", "    ")
+									if err != nil {
+										t.Fatal(err)
+									}
+									t.Logf("detailed: %s", string(detailed))
+									basic, err := json.MarshalIndent(verr.BasicOutput(), "", "    ")
+									if err != nil {
+										t.Fatal(err)
+									}
+									t.Logf("basic: %s", string(basic))
+								}
+							}
+							t.FailNow()
+						}
+						if !test.Valid && len(test.Errors) > 0 {
+							got := fmt.Sprintf("%#v", err)
+							for _, want := range test.Errors {
+								if !strings.Contains(got, want) {
+									t.Errorf(" got %s", got)
+									t.Errorf("want %s", want)
+									printContext()
+									t.FailNow()
+								}
+							}
+						}
+					}
+				}
+			}
+		}
+	}
+}
 
 func TestInvalidFloats(t *testing.T) {
 	c := jsonschema.NewCompiler()
