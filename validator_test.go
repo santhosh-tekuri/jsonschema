@@ -101,14 +101,26 @@ func TestValidator(t *testing.T) {
 					if !isCompatible(testcase.Compatibility, draft.version) {
 						continue
 					}
-
+					printContext := func() {
+						t.Log("FILE:", fpath)
+						t.Logf("DRAFT: %d", draft.version)
+						t.Logf("TESTCASE: %s", testcase.Description)
+					}
 					c := jsonschema.NewCompiler()
 					c.DefaultDraft(draft.draft)
 					if err := c.AddResource(url, testcase.Schema); err != nil {
+						printContext()
 						t.Fatalf("add resource failed: %v", err)
+					}
+					for k, v := range testcase.ExternalSchemas {
+						if err := c.AddResource(k, v); err != nil {
+							printContext()
+							t.Fatalf("add resource failed: %v", err)
+						}
 					}
 					sch, err := c.Compile(url)
 					if err != nil {
+						printContext()
 						t.Fatalf("schema compilation failed: %v", err)
 					}
 					_ = sch
