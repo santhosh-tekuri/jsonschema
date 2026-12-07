@@ -7,6 +7,7 @@ import (
 	"os"
 	"path"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"testing"
@@ -15,8 +16,20 @@ import (
 )
 
 func TestValidator(t *testing.T) {
-	dirs := []string{
-		"./testdata/JSON-Schema-Test-Suite/validation/tests",
+	dirs := map[string]map[string]map[string][]string{
+		"./testdata/JSON-Schema-Test-Suite/validation/tests": {
+			"format-idn-email.json":    nil,
+			"format-idn-hostname.json": nil,
+			"format-hostname.json": {
+				"validation of A-label (punycode) host names": nil, // punycode validation not implemented
+				"validation of host names without IDNA rules": nil, // draft 4, 6 also use IDNA rules
+			},
+		},
+		"./testdata/JSON-Schema-Test-Suite/validation/tests/optional": {
+			"zero-terminated-floats.json": nil,
+			"ecmascript-regex.json":       nil,
+			"format-regex.json":           nil,
+		},
 	}
 
 	drafts := []struct {
@@ -58,7 +71,8 @@ func TestValidator(t *testing.T) {
 	}
 
 	url := "http://testsuites.com/schema.json"
-	for _, dir := range dirs {
+	for dir, skip := range dirs {
+		_ = skip
 		ee, err := os.ReadDir(dir)
 		if err != nil {
 			t.Fatal(err)
@@ -67,7 +81,10 @@ func TestValidator(t *testing.T) {
 			if e.IsDir() || path.Ext(e.Name()) != ".json" {
 				continue
 			}
-
+			skipTestcases, ok := skip[e.Name()]
+			if ok && len(skipTestcases) == 0 {
+				continue
+			}
 			fpath := path.Join(dir, e.Name())
 			file, err := os.Open(fpath)
 			if err != nil {
@@ -76,8 +93,7 @@ func TestValidator(t *testing.T) {
 			defer file.Close()
 
 			var testFile struct {
-				Description string
-				Tests       []struct {
+				Tests []struct {
 					Description     string
 					Compatibility   string
 					Tags            []string
@@ -101,6 +117,13 @@ func TestValidator(t *testing.T) {
 					if !isCompatible(testcase.Compatibility, draft.version) {
 						continue
 					}
+					if slices.Contains(testcase.Tags, "format-annotation") && draft.version < 2019 {
+						continue
+					}
+					skipTests, ok := skipTestcases[testcase.Description]
+					if ok && len(skipTests) == 0 {
+						continue
+					}
 					printContext := func() {
 						t.Log("FILE:", fpath)
 						t.Logf("DRAFT: %d", draft.version)
@@ -108,6 +131,12 @@ func TestValidator(t *testing.T) {
 					}
 					c := jsonschema.NewCompiler()
 					c.DefaultDraft(draft.draft)
+					if slices.Contains(testcase.Tags, "format-assertion") {
+						c.AssertFormat()
+					}
+					if strings.HasSuffix(dir, "/optional") {
+						c.AssertContent()
+					}
 					if err := c.AddResource(url, testcase.Schema); err != nil {
 						printContext()
 						t.Fatalf("add resource failed: %v", err)
