@@ -754,18 +754,17 @@ func validateURITemplate(v any) error {
 	return err
 }
 
+// see https://datatracker.ietf.org/doc/html/rfc3339#appendix-A
 func validatePeriod(v any) error {
 	s, ok := v.(string)
 	if !ok {
 		return nil
 	}
 
-	slash := strings.IndexByte(s, '/')
-	if slash == -1 {
+	start, end, found := strings.Cut(s, "/")
+	if !found {
 		return LocalizableError("missing slash")
 	}
-
-	start, end := s[:slash], s[slash+1:]
 	if strings.HasPrefix(start, "P") {
 		if err := validateDuration(start); err != nil {
 			return LocalizableError("invalid start duration: %v", err)
