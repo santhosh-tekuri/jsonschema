@@ -30,6 +30,7 @@ func TestValidator(t *testing.T) {
 			"ecmascript-regex.json":       nil,
 			"format-regex.json":           nil,
 		},
+		"./testdata/Extra-Test-Suite": nil,
 	}
 
 	drafts := []struct {
@@ -167,15 +168,18 @@ func TestValidator(t *testing.T) {
 							t.Log("DATA:", string(data))
 						}
 						if got := err == nil; got != test.Valid {
-							t.Errorf("        valid: got %v, want %v", got, test.Valid)
 							printContext()
+							t.Errorf("VALID: got %v, want %v", got, test.Valid)
+							t.Log("")
 							if err != nil {
 								for _, line := range strings.Split(fmt.Sprintf("%v", err), "\n") {
-									t.Logf("        %s", line)
+									t.Logf("%s", line)
 								}
+								t.Log("")
 								for _, line := range strings.Split(fmt.Sprintf("%#v", err), "\n") {
-									t.Logf("        %s", line)
+									t.Logf("%s", line)
 								}
+								t.Log("")
 								if verr, ok := err.(*jsonschema.ValidationError); ok {
 									detailed, err := json.MarshalIndent(verr.DetailedOutput(), "", "    ")
 									if err != nil {
@@ -195,9 +199,9 @@ func TestValidator(t *testing.T) {
 							got := fmt.Sprintf("%#v", err)
 							for _, want := range test.Errors {
 								if !strings.Contains(got, want) {
+									printContext()
 									t.Errorf(" got %s", got)
 									t.Errorf("want %s", want)
-									printContext()
 									t.FailNow()
 								}
 							}

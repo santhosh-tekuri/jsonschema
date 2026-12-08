@@ -1,0 +1,66 @@
+{
+	"tests": [
+		{
+			"description": "check index in error",
+			"compatibility": "=2020",
+			"schema": {
+				"prefixItems": [
+					{
+						"type": "string"
+					},
+					{
+						"type": "string"
+					}
+				],
+				"items": {
+					"type": "boolean"
+				}
+			},
+			"tests": [
+				{
+					"description": "with fraction",
+					"data": [
+						"a",
+						"b",
+						"c"
+					],
+					"valid": false,
+					"errors": [
+						"at '/2' [S#/items/type]: got string, want boolean"
+					]
+				}
+			]
+		},
+		{
+			"description": "check index in error",
+			"compatibility": "=2019",
+			"schema": {
+				"items": [
+					{
+						"type": "string"
+					},
+					{
+						"type": "string"
+					}
+				],
+				"additionalItems": {
+					"type": "boolean"
+				}
+			},
+			"tests": [
+				{
+					"description": "with fraction",
+					"data": [
+						"a",
+						"b",
+						"c"
+					],
+					"valid": false,
+					"errors": [
+						"at '/2' [S#/additionalItems/type]: got string, want boolean"
+					]
+				}
+			]
+		}
+	]
+}
