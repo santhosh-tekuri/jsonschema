@@ -303,7 +303,7 @@ func validateHostname(v any) error {
 			}
 		}
 
-		if len(label) >= 4 && !strings.HasPrefix(label, "xn") && label[2] == '-' && label[3] == '-' {
+		if len(label) >= 4 && label[2:4] == "--" && !strings.EqualFold(label[:2], "xn") {
 			return LocalizableError("two hyphens in 3rd and 4th positions")
 		}
 	}

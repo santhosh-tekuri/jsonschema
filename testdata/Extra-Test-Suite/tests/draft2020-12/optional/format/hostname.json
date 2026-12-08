@@ -1,0 +1,31 @@
+[
+	{
+		"description": "case-insensitive ACE prefix in hostnames",
+		"schema": {
+			"$schema": "https://json-schema.org/draft/2020-12/schema",
+			"format": "hostname"
+		},
+		"tests": [
+			{
+				"description": "lowercase ACE prefix",
+				"data": "xn--bcher-kva.example",
+				"valid": true
+			},
+			{
+				"description": "uppercase ACE prefix",
+				"data": "XN--BCHER-KVA.example",
+				"valid": true
+			},
+			{
+				"description": "mixed-case ACE prefix in a later label",
+				"data": "www.xN--bcher-kva.example",
+				"valid": true
+			},
+			{
+				"description": "reserved hyphens without the ACE prefix",
+				"data": "AB--bcher-kva.example",
+				"valid": false
+			}
+		]
+	}
+]

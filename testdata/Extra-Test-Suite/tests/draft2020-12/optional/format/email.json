@@ -7,6 +7,11 @@
 		},
 		"tests": [
 			{
+				"description": "mixed-case ACE prefix in domain",
+				"data": "sales@Xn--bcher-kva.example",
+				"valid": true
+			},
+			{
 				"description": "non printable character",
 				"data": "a\tb@gmail.com",
 				"valid": false
