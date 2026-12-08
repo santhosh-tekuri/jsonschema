@@ -1,0 +1,28 @@
+{
+	"tests": [
+		{
+			"description": "guard against infinite recursion",
+			"compatibility": "2020",
+			"schema": {
+				"$defs": {
+					"alice": {
+						"$anchor": "alice",
+						"allOf": [{"$ref": "#bob"}]
+					},
+					"bob": {
+						"$anchor": "bob",
+						"allOf": [{"$ref": "#alice"}]
+					}
+				},
+				"$ref": "#alice"
+			},
+			"tests": [
+				{
+					"description": "infinite recursion detected",
+					"data": {},
+					"valid": false
+				}
+			]
+		}
+	]
+}
