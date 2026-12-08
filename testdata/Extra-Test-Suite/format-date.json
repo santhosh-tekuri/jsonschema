@@ -1,0 +1,16 @@
+{
+	"tests": [
+		{
+			"description": "validation of date strings",
+			"tags": [ "format-assertion" ],
+			"schema": { "format": "date" },
+			"tests": [
+				{
+					"description": "contains alphabets",
+					"data": "yyyy-mm-dd",
+					"valid": false
+				}
+			]
+		}
+	]
+}

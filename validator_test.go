@@ -30,7 +30,8 @@ func TestValidator(t *testing.T) {
 			"ecmascript-regex.json":       nil,
 			"format-regex.json":           nil,
 		},
-		"./testdata/Extra-Test-Suite": nil,
+		"./testdata/Extra-Test-Suite":          nil,
+		"./testdata/Extra-Test-Suite/optional": nil,
 	}
 
 	drafts := []struct {

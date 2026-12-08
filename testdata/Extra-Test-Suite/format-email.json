@@ -1,0 +1,28 @@
+{
+	"tests": [
+		{
+			"description": "validation of email strings",
+			"tags": [ "format-assertion" ],
+			"schema": {
+				"format": "email"
+			},
+			"tests": [
+				{
+					"description": "tab ok if quoted",
+					"data": "\"a\tb\"@gmail.com",
+					"valid": true
+				},
+				{
+					"description": "quote inside quoted",
+					"data": "\"a\"b\"@gmail.com",
+					"valid": false
+				},
+				{
+					"description": "leading plus sign in IPv4 address literal",
+					"data": "a@[1.2.3.+4]",
+					"valid": false
+				}
+			]
+		}
+	]
+}

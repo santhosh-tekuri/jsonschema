@@ -1,0 +1,16 @@
+{
+	"tests": [
+		{
+			"description": "validation of duration strings",
+			"tags": [ "format-assertion" ],
+			"schema": { "format": "duration" },
+			"tests": [
+				{
+					"description": "more than one T",
+					"data": "PT1MT1S",
+					"valid": false
+				}
+			]
+		}
+	]
+}
