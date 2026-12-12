@@ -1,0 +1,31 @@
+{
+	"tests": [
+		{
+			"description": "contentSchema error keeps its instance location when the next item is validated",
+			"compatibility": "2019",
+			"schema": {
+				"items": {
+					"contentMediaType": "application/json",
+					"contentSchema": {
+						"required": [
+							"foo"
+						]
+					}
+				}
+			},
+			"tests": [
+				{
+					"description": "invalid document in the first item, valid second item",
+					"data": [
+						"{}",
+						"{\"foo\": 1}"
+					],
+					"valid": false,
+					"errors": [
+						"at '/0' [S#/items/contentSchema]: 'contentSchema' failed"
+					]
+				}
+			]
+		}
+	]
+}

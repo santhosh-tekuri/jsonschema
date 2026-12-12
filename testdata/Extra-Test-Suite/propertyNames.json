@@ -1,0 +1,66 @@
+{
+	"tests": [
+		{
+			"description": "propertyNames error keeps its instance location when the next item is validated",
+			"compatibility": "6",
+			"schema": {
+				"items": {
+					"propertyNames": {
+						"maxLength": 2
+					}
+				}
+			},
+			"tests": [
+				{
+					"description": "invalid name in the first item, valid second item",
+					"data": [
+						{
+							"abc": 1
+						},
+						{
+							"ok": 1
+						}
+					],
+					"valid": false,
+					"errors": [
+						"at '/0' [S#/items/propertyNames",
+						"invalid propertyName 'abc'"
+					]
+				}
+			]
+		},
+		{
+			"description": "propertyNames error keeps its instance location in a nested array",
+			"compatibility": "6",
+			"schema": {
+				"properties": {
+					"a": {
+						"items": {
+							"propertyNames": {
+								"maxLength": 2
+							}
+						}
+					}
+				}
+			},
+			"tests": [
+				{
+					"description": "invalid name in the first item, valid second item",
+					"data": {
+						"a": [
+							{
+								"abc": 1
+							},
+							{}
+						]
+					},
+					"valid": false,
+					"errors": [
+						"at '/a/0' [S#/properties/a/items/propertyNames",
+						"invalid propertyName 'abc'"
+					]
+				}
+			]
+		}
+	]
+}
