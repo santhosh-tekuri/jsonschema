@@ -4,7 +4,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"math/big"
-	"slices"
 	"strconv"
 	"unicode/utf8"
 
@@ -20,6 +19,7 @@ func (sch *Schema) validate(v any, regexpEngine RegexpEngine, meta *Schema, reso
 	vd := validator{
 		v:            v,
 		vloc:         make([]string, 0, 8),
+		path:         newPathBuf(),
 		sch:          sch,
 		scp:          &scope{sch, "", 0, nil},
 		uneval:       unevalFrom(v, sch, false),
@@ -50,9 +50,68 @@ func (sch *Schema) validate(v any, regexpEngine RegexpEngine, meta *Schema, reso
 	return nil
 }
 
+// pathBuf holds the instance-location tokens of one Validate call. A
+// validator's vloc is a view into width-limited storage shared with the
+// validators above and below it.
+//
+// A recursive schema reports one error per nesting level, and every error
+// keeps its instance location, so giving each one its own slice costs
+// O(depth^2) memory for a linear instance (see #302). Sharing one buffer
+// makes the common case, a single chain with no branching, cost
+// O(depth): appending at the current end cannot disturb a location that
+// was already handed out. A sibling that would overwrite a token which an
+// error already references gets its own copy of that prefix instead, so
+// worst case is no worse than before.
+type pathBuf struct {
+	toks []string
+	pin  int // len of the longest handed-out view; toks[:pin] must not change
+}
+
+func newPathBuf() *pathBuf {
+	return &pathBuf{toks: make([]string, 0, 8)}
+}
+
+// sameStorage reports whether view is a prefix of buf's array.
+func sameStorage(view, buf []string) bool {
+	return len(view) == 0 || (len(buf) > 0 && &view[0] == &buf[0])
+}
+
+// child returns the location of a nested value, vd.vloc extended by toks.
+func (vd *validator) child(toks ...string) []string {
+	p := vd.path
+	n := len(vd.vloc)
+	need := n + len(toks)
+
+	if need <= cap(p.toks) && n >= p.pin && sameStorage(vd.vloc, p.toks) {
+		grown := p.toks[:need]
+		copy(grown[n:], toks)
+		p.toks = grown
+		return grown
+	}
+
+	// Either this branch would overwrite a token an error still refers to,
+	// or the buffer has to grow. Copy this branch's prefix out.
+	buf := make([]string, need, 2*max(need, 8))
+	copy(buf, vd.vloc)
+	copy(buf[n:], toks)
+	p.toks = buf
+	p.pin = 0
+	return buf[:need]
+}
+
+// pinned returns vd.vloc for storage in an error, protecting it from later
+// appends on the shared buffer.
+func (vd *validator) pinned() []string {
+	if len(vd.vloc) > vd.path.pin {
+		vd.path.pin = len(vd.vloc)
+	}
+	return vd.vloc
+}
+
 type validator struct {
 	v            any
 	vloc         []string
+	path         *pathBuf
 	sch          *Schema
 	scp          *scope
 	uneval       *uneval
@@ -296,7 +355,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 			}
 			if err := sch.validate(pname, vd.regexpEngine, meta, resources, vd.assertVocabs, vd.vocabularies); err != nil {
 				verr := err.(*ValidationError)
-				verr.InstanceLocation = vd.vloc
+				verr.InstanceLocation = vd.pinned()
 				verr.SchemaURL = s.PropertyNames.Location
 				verr.ErrorKind = &kind.PropertyNames{Property: pname}
 				vd.addErr(verr)
@@ -510,7 +569,7 @@ func (vd *validator) strValidate(str string) {
 		}
 		if err = sch.validate(*deserialized, vd.regexpEngine, meta, resources, vd.assertVocabs, vd.vocabularies); err != nil {
 			verr := err.(*ValidationError)
-			verr.InstanceLocation = vd.vloc
+			verr.InstanceLocation = vd.pinned()
 			verr.SchemaURL = s.Location
 			verr.ErrorKind = &kind.ContentSchema{}
 			vd.addErr(verr)
@@ -671,6 +730,7 @@ func (vd *validator) validateSelf(sch *Schema, refKw string, boolResult bool) er
 	subvd := validator{
 		v:            vd.v,
 		vloc:         vd.vloc,
+		path:         vd.path,
 		sch:          sch,
 		scp:          scp,
 		uneval:       uneval,
@@ -691,12 +751,13 @@ func (vd *validator) validateSelf(sch *Schema, refKw string, boolResult bool) er
 }
 
 func (vd *validator) validateVal(sch *Schema, v any, vtok string) error {
-	vloc := append(vd.vloc, vtok)
+	vloc := vd.child(vtok)
 	scp := vd.scp.child(sch, "", vd.scp.vid+1)
 	uneval := unevalFrom(v, sch, false)
 	subvd := validator{
 		v:            v,
 		vloc:         vloc,
+		path:         vd.path,
 		sch:          sch,
 		scp:          scp,
 		uneval:       uneval,
@@ -714,12 +775,13 @@ func (vd *validator) validateVal(sch *Schema, v any, vtok string) error {
 }
 
 func (vd *validator) validateValue(sch *Schema, v any, vpath []string) error {
-	vloc := append(vd.vloc, vpath...)
+	vloc := vd.child(vpath...)
 	scp := vd.scp.child(sch, "", vd.scp.vid+1)
 	uneval := unevalFrom(v, sch, false)
 	subvd := validator{
 		v:            v,
 		vloc:         vloc,
+		path:         vd.path,
 		sch:          sch,
 		scp:          scp,
 		uneval:       uneval,
@@ -825,7 +887,7 @@ func (vd *validator) validateRefs() {
 // error helpers --
 
 func (vd *validator) instanceLocation() []string {
-	return slices.Clone(vd.vloc)
+	return vd.pinned()
 }
 
 func (vd *validator) error(kind ErrorKind) *ValidationError {
