@@ -1,0 +1,18 @@
+{
+	"tests": [
+		{
+			"description": "validation of URI templates",
+			"tags": [ "format-assertion" ],
+			"schema": {
+				"format": "uri-template"
+			},
+			"tests": [
+				{
+					"description": "underscore in a variable name",
+					"data": "/users/{user_id}",
+					"valid": true
+				}
+			]
+		}
+	]
+}

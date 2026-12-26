@@ -664,7 +664,7 @@ func validateURITemplate(v any) error {
 				ch = v[i]
 			}
 			switch {
-			case (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9'):
+			case (ch >= 'a' && ch <= 'z') || (ch >= 'A' && ch <= 'Z') || (ch >= '0' && ch <= '9') || ch == '_':
 				i++
 			case ch == '%':
 				i++
