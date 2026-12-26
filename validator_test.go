@@ -260,3 +260,120 @@ func TestDepthLimit(t *testing.T) {
 		t.Errorf("Validate(%v) = nil, want error", v)
 	}
 }
+
+func TestRecursiveAnchorResolvesToResourceRoot(t *testing.T) {
+	const resourceSchema = `{
+		"$schema": "https://json-schema.org/draft/2019-09/schema",
+		"$id": "http://example.com/r",
+		"$recursiveAnchor": true,
+		"type": "integer",
+		"$defs": {
+			"entry": {
+				"type": "object",
+				"properties": {
+					"val": { "$recursiveRef": "#" }
+				}
+			},
+			"alias": {
+				"$recursiveRef": "#"
+			}
+		}
+	}`
+
+	newCompiler := func(t *testing.T) *jsonschema.Compiler {
+		t.Helper()
+		c := jsonschema.NewCompiler()
+		doc, err := jsonschema.UnmarshalJSON(strings.NewReader(resourceSchema))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.AddResource("http://example.com/r", doc); err != nil {
+			t.Fatal(err)
+		}
+		return c
+	}
+
+	t.Run("subschema entry resolves recursiveRef to resource root", func(t *testing.T) {
+		c := newCompiler(t)
+		sch, err := c.Compile("http://example.com/r#/$defs/entry")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := sch.Validate(map[string]any{"val": 42}); err != nil {
+			t.Errorf("Validate(valid integer val) = %v, want nil", err)
+		}
+		if err := sch.Validate(map[string]any{"val": map[string]any{}}); err == nil {
+			t.Errorf("Validate(object val) = nil, want error")
+		}
+	})
+
+	t.Run("subschema alias does not trigger false reference cycle", func(t *testing.T) {
+		c := newCompiler(t)
+		sch, err := c.Compile("http://example.com/r#/$defs/alias")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := sch.Validate(42); err != nil {
+			t.Errorf("Validate(42) = %v, want nil", err)
+		}
+		if err := sch.Validate("bad"); err == nil {
+			t.Errorf("Validate(\"bad\") = nil, want error")
+		}
+	})
+
+	t.Run("outer schema without recursiveAnchor referencing subschema", func(t *testing.T) {
+		c := newCompiler(t)
+		outer, err := jsonschema.UnmarshalJSON(strings.NewReader(`{
+			"$schema": "https://json-schema.org/draft/2019-09/schema",
+			"$id": "http://example.com/outer",
+			"$ref": "http://example.com/r#/$defs/entry"
+		}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.AddResource("http://example.com/outer", outer); err != nil {
+			t.Fatal(err)
+		}
+		sch, err := c.Compile("http://example.com/outer")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := sch.Validate(map[string]any{"val": 42}); err != nil {
+			t.Errorf("Validate(valid integer val) = %v, want nil", err)
+		}
+		if err := sch.Validate(map[string]any{"val": map[string]any{}}); err == nil {
+			t.Errorf("Validate(object val) = nil, want error")
+		}
+	})
+
+	t.Run("outer schema with recursiveAnchor overrides via its resource root", func(t *testing.T) {
+		c := newCompiler(t)
+		outer, err := jsonschema.UnmarshalJSON(strings.NewReader(`{
+			"$schema": "https://json-schema.org/draft/2019-09/schema",
+			"$id": "http://example.com/outer-anchor",
+			"$recursiveAnchor": true,
+			"type": "string",
+			"$defs": {
+				"start": {
+					"$ref": "http://example.com/r#/$defs/entry"
+				}
+			}
+		}`))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := c.AddResource("http://example.com/outer-anchor", outer); err != nil {
+			t.Fatal(err)
+		}
+		sch, err := c.Compile("http://example.com/outer-anchor#/$defs/start")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := sch.Validate(map[string]any{"val": "ok"}); err != nil {
+			t.Errorf("Validate(valid string val) = %v, want nil", err)
+		}
+		if err := sch.Validate(map[string]any{"val": 42}); err == nil {
+			t.Errorf("Validate(integer val) = nil, want error")
+		}
+	})
+}
