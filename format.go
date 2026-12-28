@@ -737,7 +737,10 @@ func validateURITemplate(v any) error {
 			url.WriteString("EXPR")
 		default:
 			if open == -1 {
-				if ch == ' ' || ch == '\x7f' {
+				// literals = %x21 / %x23-24 / %x26 / %x28-3B / %x3D / %x3F-5B / %x5D /
+				//            %x5F / %x61-7A / %x7E / ucschar / iprivate / pct-encoded
+				switch ch {
+				case ' ', '"', '<', '>', '\\', '^', '`', '|', '\x7f':
 					return LocalizableError("invalid char %q in a literal", ch)
 				}
 				url.WriteRune(ch)
