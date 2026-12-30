@@ -162,8 +162,12 @@ func (c *objCompiler) compileDraft4(s *Schema) error {
 			s.ExclusiveMinimum = c.numVal("exclusiveMinimum")
 		}
 
-		s.MinLength = c.intVal("minLength")
-		s.MaxLength = c.intVal("maxLength")
+		if s.MinLength, err = c.intVal("minLength"); err != nil {
+			return err
+		}
+		if s.MaxLength, err = c.intVal("maxLength"); err != nil {
+			return err
+		}
 		if pat := c.strVal("pattern"); pat != nil {
 			s.Pattern, err = c.c.roots.regexpEngine(*pat)
 			if err != nil {
@@ -171,12 +175,20 @@ func (c *objCompiler) compileDraft4(s *Schema) error {
 			}
 		}
 
-		s.MinItems = c.intVal("minItems")
-		s.MaxItems = c.intVal("maxItems")
+		if s.MinItems, err = c.intVal("minItems"); err != nil {
+			return err
+		}
+		if s.MaxItems, err = c.intVal("maxItems"); err != nil {
+			return err
+		}
 		s.UniqueItems = c.boolean("uniqueItems")
 
-		s.MaxProperties = c.intVal("maxProperties")
-		s.MinProperties = c.intVal("minProperties")
+		if s.MaxProperties, err = c.intVal("maxProperties"); err != nil {
+			return err
+		}
+		if s.MinProperties, err = c.intVal("minProperties"); err != nil {
+			return err
+		}
 		if arr := c.arrVal("required"); arr != nil {
 			s.Required = toStrings(arr)
 		}
@@ -274,8 +286,12 @@ func (c *objCompiler) compileDraft2019(s *Schema) error {
 
 	if c.hasVocab("validation") {
 		if s.Contains != nil {
-			s.MinContains = c.intVal("minContains")
-			s.MaxContains = c.intVal("maxContains")
+			if s.MinContains, err = c.intVal("minContains"); err != nil {
+				return err
+			}
+			if s.MaxContains, err = c.intVal("maxContains"); err != nil {
+				return err
+			}
 		}
 		if m := c.objVal("dependentRequired"); m != nil {
 			s.DependentRequired = map[string][]string{}
@@ -496,12 +512,16 @@ func (c *objCompiler) numVal(pname string) *big.Rat {
 	return nil
 }
 
-func (c *objCompiler) intVal(pname string) *int {
+func (c *objCompiler) intVal(pname string) (*int, error) {
 	if n := c.numVal(pname); n != nil && n.IsInt() {
-		n := int(n.Num().Int64())
-		return &n
+		// Count keywords are non-negative and must fit in a signed int.
+		if n.Num().BitLen() >= strconv.IntSize {
+			return nil, &IntegerOverflowError{c.up.format(pname), c.obj[pname]}
+		}
+		v := int(n.Num().Int64())
+		return &v, nil
 	}
-	return nil
+	return nil, nil
 }
 
 func (c *objCompiler) objVal(pname string) map[string]any {
@@ -526,6 +546,18 @@ func (c *objCompiler) arrVal(pname string) []any {
 		return nil
 	}
 	return arr
+}
+
+// --
+
+// IntegerOverflowError reports a count keyword whose value does not fit in an int.
+type IntegerOverflowError struct {
+	URL   string
+	Value any
+}
+
+func (e *IntegerOverflowError) Error() string {
+	return fmt.Sprintf("integer %v at %q overflows int", e.Value, e.URL)
 }
 
 // --
