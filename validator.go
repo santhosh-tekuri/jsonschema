@@ -31,7 +31,17 @@ func (sch *Schema) validate(v any, regexpEngine RegexpEngine, meta *Schema, reso
 		assertVocabs: assertVocabs,
 		vocabularies: vocabularies,
 	}
-	if _, err := vd.validate(); err != nil {
+	cycles := &cycleState{}
+	vd.cycles = cycles
+	_, err := vd.validate()
+	if cycles.err != nil {
+		// A reference cycle makes the schema impossible to evaluate.
+		// Do not let logical applicators turn it into a successful validation.
+		if err == nil || findCycle(err.(*ValidationError)) == nil {
+			err = cycles.err
+		}
+	}
+	if err != nil {
 		verr := err.(*ValidationError)
 		var causes []*ValidationError
 		if _, ok := verr.ErrorKind.(*kind.Group); ok {
@@ -58,6 +68,7 @@ type validator struct {
 	uneval       *uneval
 	errors       []*ValidationError
 	boolResult   bool // is interested to know valid or not (but not actuall error)
+	cycles       *cycleState
 	regexpEngine RegexpEngine
 
 	// meta validation
@@ -65,6 +76,35 @@ type validator struct {
 	resources    map[jsonPointer]*resource // resources which should be validated with their dialect
 	assertVocabs bool
 	vocabularies map[string]*Vocabulary
+}
+
+// cycleState records the first reference cycle encountered during a validation.
+type cycleState struct {
+	err *ValidationError
+}
+
+// findCycle returns the first reference cycle error.
+func findCycle(err *ValidationError) *ValidationError {
+	if _, ok := err.ErrorKind.(*kind.RefCycle); ok {
+		return err
+	}
+	for _, cause := range err.Causes {
+		if c := findCycle(cause); c != nil {
+			return c
+		}
+	}
+	return nil
+}
+
+// recordNestedCycle propagates a cycle found while validating property names or decoded content.
+func (vd *validator) recordNestedCycle(err *ValidationError) {
+	if vd.cycles != nil && vd.cycles.err == nil {
+		if c := findCycle(err); c != nil {
+			copied := *c
+			copied.InstanceLocation = vd.instanceLocation()
+			vd.cycles.err = &copied
+		}
+	}
 }
 
 func (vd *validator) validate() (*uneval, error) {
@@ -85,11 +125,19 @@ func (vd *validator) validate() (*uneval, error) {
 
 	// check cycle --
 	if scp := vd.scp.checkCycle(); scp != nil {
-		return nil, vd.error(&kind.RefCycle{
+		cycle := &kind.RefCycle{
 			URL:              s.Location,
 			KeywordLocation1: vd.scp.kwLoc(),
 			KeywordLocation2: scp.kwLoc(),
-		})
+		}
+		if vd.cycles != nil && vd.cycles.err == nil {
+			vd.cycles.err = &ValidationError{
+				SchemaURL:        s.Location,
+				InstanceLocation: vd.instanceLocation(),
+				ErrorKind:        cycle,
+			}
+		}
+		return nil, vd.error(cycle)
 	}
 
 	t := typeOf(v)
@@ -296,6 +344,7 @@ func (vd *validator) objValidate(obj map[string]any) {
 			}
 			if err := sch.validate(pname, vd.regexpEngine, meta, resources, vd.assertVocabs, vd.vocabularies); err != nil {
 				verr := err.(*ValidationError)
+				vd.recordNestedCycle(verr)
 				verr.InstanceLocation = vd.vloc
 				verr.SchemaURL = s.PropertyNames.Location
 				verr.ErrorKind = &kind.PropertyNames{Property: pname}
@@ -510,6 +559,7 @@ func (vd *validator) strValidate(str string) {
 		}
 		if err = sch.validate(*deserialized, vd.regexpEngine, meta, resources, vd.assertVocabs, vd.vocabularies); err != nil {
 			verr := err.(*ValidationError)
+			vd.recordNestedCycle(verr)
 			verr.InstanceLocation = vd.vloc
 			verr.SchemaURL = s.Location
 			verr.ErrorKind = &kind.ContentSchema{}
@@ -677,6 +727,7 @@ func (vd *validator) validateSelf(sch *Schema, refKw string, boolResult bool) er
 		errors:       nil,
 		boolResult:   vd.boolResult || boolResult,
 		regexpEngine: vd.regexpEngine,
+		cycles:       vd.cycles,
 		meta:         vd.meta,
 		resources:    vd.resources,
 		assertVocabs: vd.assertVocabs,
@@ -703,6 +754,7 @@ func (vd *validator) validateVal(sch *Schema, v any, vtok string) error {
 		errors:       nil,
 		boolResult:   vd.boolResult,
 		regexpEngine: vd.regexpEngine,
+		cycles:       vd.cycles,
 		meta:         vd.meta,
 		resources:    vd.resources,
 		assertVocabs: vd.assertVocabs,
@@ -726,6 +778,7 @@ func (vd *validator) validateValue(sch *Schema, v any, vpath []string) error {
 		errors:       nil,
 		boolResult:   vd.boolResult,
 		regexpEngine: vd.regexpEngine,
+		cycles:       vd.cycles,
 		meta:         vd.meta,
 		resources:    vd.resources,
 		assertVocabs: vd.assertVocabs,
