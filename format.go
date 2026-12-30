@@ -545,7 +545,7 @@ func validateDateTime(v any) error {
 }
 
 func parseURL(s string) (*gourl.URL, error) {
-	for _, ch := range "\\" {
+	for _, ch := range "\\\"<>^`| " {
 		if strings.ContainsRune(s, ch) {
 			return nil, LocalizableError("contains %q", ch)
 		}
