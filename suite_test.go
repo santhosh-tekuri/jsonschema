@@ -37,7 +37,9 @@ func testFile(t *testing.T, suite, fpath string, draft *jsonschema.Draft) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer file.Close()
+	defer func() {
+		_ = file.Close()
+	}()
 
 	url := "http://testsuites.com/schema.json"
 	var groups []struct {
@@ -184,7 +186,9 @@ func (rl suiteRemotes) Load(url string) (any, error) {
 		if err != nil {
 			return nil, err
 		}
-		defer f.Close()
+		defer func() {
+			_ = f.Close()
+		}()
 		return jsonschema.UnmarshalJSON(f)
 	}
 	return nil, errors.New("no internet")

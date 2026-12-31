@@ -92,7 +92,9 @@ func TestValidator(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer file.Close()
+			defer func() {
+				_ = file.Close()
+			}()
 
 			var testFile struct {
 				Tests []struct {
