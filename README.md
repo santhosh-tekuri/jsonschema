@@ -10,7 +10,9 @@ see [godoc](https://pkg.go.dev/github.com/santhosh-tekuri/jsonschema/v6) for exa
 
 ## Library Features
 
-- [x] pass [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite) excluding optional(compare with other impls at [bowtie](https://bowtie-json-schema.github.io/bowtie/#))
+- [x] pass [JSON-Schema-Test-Suite](https://github.com/json-schema-org/JSON-Schema-Test-Suite): 8,276 cases across the five drafts, run by `go test` (compare with other impls at [bowtie](https://bowtie-json-schema.github.io/bowtie/#))
+  - draft-04 1,009, draft-06 1,348, draft-07 1,654, 2019-09 2,109, 2020-12 2,156
+  - skipped: `format-idn-email.json` and `format-idn-hostname.json` (idn formats not implemented), `format-hostname.json` (punycode A-labels, and non-IDNA host names in drafts 4 and 6), `optional/zero-terminated-floats.json` (go does not distinguish 1.0 from 1), `optional/ecmascript-regex.json` and `optional/format-regex.json` (go's regexp accepts escapes ECMA 262 does not)
   - [x] [![draft-04](https://img.shields.io/endpoint?url=https://bowtie.report/badges/go-jsonschema/compliance/draft4.json)](https://bowtie.report/#/dialects/draft4)
   - [x] [![draft-06](https://img.shields.io/endpoint?url=https://bowtie.report/badges/go-jsonschema/compliance/draft6.json)](https://bowtie.report/#/dialects/draft6)
   - [x] [![draft-07](https://img.shields.io/endpoint?url=https://bowtie.report/badges/go-jsonschema/compliance/draft7.json)](https://bowtie.report/#/dialects/draft7)
