@@ -28,7 +28,7 @@ jobs:
       with:
         files: coverage.txt
     - name: golangci-lint
-      uses: golangci/golangci-lint-action@v6
+      uses: golangci/golangci-lint-action@v10
       with:
-        version: v1.57.2
+        version: v2.16.0
         args: --timeout=5m
