@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 	"unicode"
+	"unicode/utf8"
 )
 
 // Format defined specific format.
@@ -627,7 +628,7 @@ func validateIRI(v any) error {
 	if !u.IsAbs() {
 		return LocalizableError("relative url")
 	}
-	return nil
+	return validateIRIPrivateUse(s)
 }
 
 func validateIRIReference(v any) error {
@@ -635,8 +636,60 @@ func validateIRIReference(v any) error {
 	if !ok {
 		return nil
 	}
-	_, err := parseURL(s)
-	return err
+	if _, err := parseURL(s); err != nil {
+		return err
+	}
+	return validateIRIPrivateUse(s)
+}
+
+// validateIRIPrivateUse reports private-use characters outside the query part.
+// rfc 3987 builds ipath and ifragment from ipchar, which has no private-use
+// characters, while iquery allows iprivate: a private-use character may appear
+// literally only in the query, and percent-encoded anywhere.
+func validateIRIPrivateUse(s string) error {
+	const (
+		inPath = iota
+		inQuery
+		inFragment
+	)
+	part := inPath
+	for i := 0; i < len(s); {
+		switch s[i] {
+		case '%':
+			if i+2 < len(s) && isHex(s[i+1]) && isHex(s[i+2]) {
+				i += 3
+				continue
+			}
+			i++
+			continue
+		case '?':
+			if part == inPath {
+				part = inQuery
+			}
+			i++
+			continue
+		case '#':
+			part = inFragment
+			i++
+			continue
+		}
+		r, size := utf8.DecodeRuneInString(s[i:])
+		if part != inQuery && isPrivateUse(r) {
+			return LocalizableError("private-use character %U is not allowed here", r)
+		}
+		i += size
+	}
+	return nil
+}
+
+func isPrivateUse(r rune) bool {
+	return r >= 0xE000 && r <= 0xF8FF ||
+		r >= 0xF0000 && r <= 0xFFFFD ||
+		r >= 0x100000 && r <= 0x10FFFD
+}
+
+func isHex(b byte) bool {
+	return '0' <= b && b <= '9' || 'a' <= b && b <= 'f' || 'A' <= b && b <= 'F'
 }
 
 func validateURITemplate(v any) error {
