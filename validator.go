@@ -780,7 +780,7 @@ func (vd *validator) resolveRecursiveAnchor(fallback *Schema) *Schema {
 	scp := vd.scp
 	for scp != nil {
 		if scp.sch.resource.RecursiveAnchor {
-			sch = scp.sch
+			sch = scp.sch.resource
 		}
 		scp = scp.parent
 	}
