@@ -551,6 +551,16 @@ func parseURL(s string) (*gourl.URL, error) {
 		}
 	}
 
+	// private use characters are not allowed before query in both uri and iri
+	for _, r := range s {
+		if r == '?' {
+			break
+		}
+		if unicode.Is(unicode.Co, r) {
+			return nil, LocalizableError("contains private use character before query")
+		}
+	}
+
 	u, err := gourl.Parse(s)
 	if err != nil {
 		return nil, err
@@ -734,6 +744,10 @@ func validateURITemplate(v any) error {
 			if open == -1 {
 				if ch == ' ' || ch == '\x7f' {
 					return LocalizableError("invalid char %q in a literal", ch)
+				}
+				if unicode.Is(unicode.Co, ch) {
+					// raw Unicode Private Use Area (PUA) characters are allowed inside literal text
+					ch = '_'
 				}
 				url.WriteRune(ch)
 			} else {
