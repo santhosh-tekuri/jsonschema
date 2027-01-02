@@ -55,7 +55,7 @@ type ValidatorContext struct {
 
 // ValueLocation returns location of value as jsonpath token array.
 func (ctx *ValidatorContext) ValueLocation() []string {
-	return ctx.vd.vloc
+	return ctx.vd.pinned()
 }
 
 // Validate validates v with sch. vpath gives path of v from current context value.
