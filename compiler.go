@@ -190,7 +190,7 @@ func (c *Compiler) Compile(loc string) (*Schema, error) {
 }
 
 func (c *Compiler) doCompile(up urlPtr) (*Schema, error) {
-	q := &queue{}
+	q := &queue{index: map[urlPtr]*Schema{}}
 	compiled := 0
 
 	c.enqueue(q, up)
@@ -209,7 +209,7 @@ func (c *Compiler) doCompile(up urlPtr) (*Schema, error) {
 		}
 		compiled++
 	}
-	for _, sch := range *q {
+	for _, sch := range q.items {
 		c.schemas[sch.up] = sch
 	}
 	return c.schemas[up], nil
@@ -282,26 +282,26 @@ func (c *Compiler) compileObject(obj map[string]any, sch *Schema, r *root, q *qu
 
 // queue --
 
-type queue []*Schema
+type queue struct {
+	items []*Schema
+	index map[urlPtr]*Schema
+}
 
 func (q *queue) append(sch *Schema) {
-	*q = append(*q, sch)
+	q.items = append(q.items, sch)
+	q.index[sch.up] = sch
 }
 
 func (q *queue) at(i int) *Schema {
-	return (*q)[i]
+	return q.items[i]
 }
 
 func (q *queue) len() int {
-	return len(*q)
+	return len(q.items)
 }
 
 func (q *queue) get(up urlPtr) *Schema {
-	i := slices.IndexFunc(*q, func(sch *Schema) bool { return sch.up == up })
-	if i != -1 {
-		return (*q)[i]
-	}
-	return nil
+	return q.index[up]
 }
 
 // regexp --
