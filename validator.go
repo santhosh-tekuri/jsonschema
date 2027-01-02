@@ -12,6 +12,11 @@ import (
 	"golang.org/x/text/message"
 )
 
+// maxNumberTokenLen bounds the length of a JSON number token that numValidate
+// converts to a big.Rat, since the cost of that grows faster than linearly with
+// the number of digits. See issue #261.
+const maxNumberTokenLen = 4096
+
 func (sch *Schema) Validate(v any) error {
 	return sch.validate(v, nil, nil, nil, false, nil)
 }
@@ -524,6 +529,10 @@ func (vd *validator) numValidate(v any) {
 	if s.Minimum == nil && s.Maximum == nil &&
 		s.ExclusiveMinimum == nil && s.ExclusiveMaximum == nil &&
 		s.MultipleOf == nil {
+		return
+	}
+	if n, ok := v.(json.Number); ok && len(n) > maxNumberTokenLen {
+		vd.addError(&kind.InvalidNumberLength{Len: len(n), Limit: maxNumberTokenLen})
 		return
 	}
 	num, ok := new(big.Rat).SetString(fmt.Sprintf("%v", v))
