@@ -1,6 +1,9 @@
 package jsonschema_test
 
 import (
+	"encoding/json"
+	"math"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -239,5 +242,45 @@ func TestNonJSONResource(t *testing.T) {
 	_, err = c.Compile("schema.json")
 	if err == nil {
 		t.Fatal("compile must fail")
+	}
+}
+
+func TestIntegerKeywordOverflow(t *testing.T) {
+	const url = "https://example.com/schema.json"
+	overflow := json.Number(strconv.FormatUint(uint64(math.MaxInt)+1, 10))
+	for keyword, value := range map[string]json.Number{
+		"minLength":     "9223372036854775808",
+		"maxLength":     "18446744073709551617",
+		"minItems":      "1e30",
+		"maxItems":      overflow,
+		"minProperties": overflow,
+		"maxProperties": overflow,
+		"minContains":   overflow,
+		"maxContains":   overflow,
+	} {
+		t.Run(keyword, func(t *testing.T) {
+			c := jsonschema.NewCompiler()
+			if err := c.AddResource(url, map[string]any{"contains": true, keyword: value}); err != nil {
+				t.Fatal(err)
+			}
+			_, err := c.Compile(url)
+			if e, ok := err.(*jsonschema.IntegerOverflowError); !ok || e.URL != url+"#/"+keyword || e.Value != value {
+				t.Fatalf("expected overflow at %s for %v, got %v", keyword, value, err)
+			}
+		})
+	}
+}
+
+func TestIntegerKeywordMaxInt(t *testing.T) {
+	c := jsonschema.NewCompiler()
+	if err := c.AddResource("schema.json", map[string]any{"minLength": math.MaxInt}); err != nil {
+		t.Fatal(err)
+	}
+	s, err := c.Compile("schema.json")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if s.MinLength == nil || *s.MinLength != math.MaxInt {
+		t.Fatalf("expected minLength %d", math.MaxInt)
 	}
 }
